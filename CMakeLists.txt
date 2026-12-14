@@ -13,6 +13,13 @@ set(PROJECT_VERSION_MINOR "00")
 # Import global configurations.
 include("tools/cmake/afr.cmake")
 
+## aluque 2026-12-14 para evitar errores en versiones nuevas de GCC
+add_compile_options(
+    -Wno-error=implicit-function-declaration
+    -Wno-error=incompatible-pointer-types
+    -Wno-error=int-conversion
+)
+
 # Add 3rdparty modules.
 if (NOT AFR_ENABLE_UNIT_TESTS)
     add_subdirectory("libraries/3rdparty")
