@@ -34,7 +34,6 @@
 
 /* FreeRTOS includes. */
 #include "FreeRTOS.h"
-#include "FreeRTOSIPConfig.h"
 #include "task.h"
 #include "iot_crypto.h"
 #include "core_pkcs11.h"
