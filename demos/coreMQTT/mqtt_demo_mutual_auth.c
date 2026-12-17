@@ -87,8 +87,8 @@
 
 
 /* Board support: LEDs and temperature sensor. */
-int16_t HTS221_T_ReadIntTempDecimals(uint16_t);
-#include <main.h>
+#include "main.h"
+#include "stm32l475e_iot01_tsensor.h"
 
 /*------------- Demo configurations -------------------------*/
 
@@ -832,25 +832,21 @@ static BaseType_t prvMQTTPublishToTopic( MQTTContext_t * pxMQTTContext )
     MQTTPublishInfo_t xMQTTPublishInfo;
     BaseType_t xStatus = pdPASS;
 
-    /* aluque */
-	int16_t ftemp;
-	char buffer[16];
-	char buffer2[32];
-	char payLoad[16];
-
+    char payLoad[ 32 ];
+    float fTemp;
+    int32_t lTenths;
 
     /* Some fields are not used by this demo so start with everything at 0. */
     ( void ) memset( ( void * ) &xMQTTPublishInfo, 0x00, sizeof( xMQTTPublishInfo ) );
 
-    /* aluque */
-    ftemp=HTS221_T_ReadIntTempDecimals((uint8_t)0xBE);
-    sprintf(buffer,"%02d",ftemp);
-    buffer2[0]=buffer[0];
-    buffer2[1]=buffer[1];
-    buffer2[2]='.';
-    buffer2[3]=buffer[2];
-    buffer2[4]='\0';
-    sprintf(payLoad,"{\"temp\":\"%s\"}",buffer2);
+    /* Read the HTS221 sensor and build {"temp":"23.5"}, rounded to tenths
+     * of a degree. Integer formatting also handles negative values. */
+    fTemp = BSP_TSENSOR_ReadTemp();
+    lTenths = ( int32_t ) ( fTemp * 10.0f + ( ( fTemp >= 0.0f ) ? 0.5f : -0.5f ) );
+    ( void ) snprintf( payLoad, sizeof( payLoad ), "{\"temp\":\"%s%ld.%ld\"}",
+                       ( lTenths < 0 ) ? "-" : "",
+                       ( long ) ( labs( lTenths ) / 10 ),
+                       ( long ) ( labs( lTenths ) % 10 ) );
 
     /* Publish with QoS0. */
     xMQTTPublishInfo.qos = MQTTQoS0;
@@ -863,7 +859,7 @@ static BaseType_t prvMQTTPublishToTopic( MQTTContext_t * pxMQTTContext )
     /* Get a unique packet id. */
     usPublishPacketIdentifier = MQTT_GetPacketId( pxMQTTContext );
 
-    /* Send PUBLISH packet. Packet ID is not used for a QoS1 publish. */
+    /* Send PUBLISH packet. Packet ID is not used for a QoS0 publish. */
     xResult = MQTT_Publish( pxMQTTContext, &xMQTTPublishInfo, usPublishPacketIdentifier );
 
     if( xResult != MQTTSuccess )
