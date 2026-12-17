@@ -50,7 +50,7 @@
 #include "aws_dev_mode_key_provisioning.h"
 #include "iot_uart.h"
 
-/* aluque */
+/* Sensor de temperatura HTS221. */
 #include "stm32l475e_iot01_tsensor.h"
 
 /* WiFi driver includes. */
@@ -71,13 +71,6 @@
 
 /*-----------------------------------------------------------*/
 
-
-/* aluque Definitions for defaultTask */
-void StartDefaultTask(void *argument);
-/* aluque */
-static void MX_I2C2_Init(void);
-I2C_HandleTypeDef hi2c2;
-int16_t HTS221_T_ReadIntTemp(uint16_t);
 
 void vApplicationDaemonTaskStartupHook( void );
 
@@ -136,8 +129,7 @@ static void prvInitializeHeap( void );
  */
 int main( void )
 {
-    //float ftemp;
-	/* Perform any hardware initialization that does not require the RTOS to be
+    /* Perform any hardware initialization that does not require the RTOS to be
      * running.  */
     prvMiscInitialization();
 
@@ -146,13 +138,8 @@ int main( void )
                             mainLOGGING_TASK_PRIORITY,
                             mainLOGGING_MESSAGE_QUEUE_LENGTH );
 
-    /* aluque */
-    //xTaskCreate(StartDefaultTask, "LEDs", 256*4, NULL, osPriorityAboveNormal, NULL);
-    //configPRINTF( ( "LED task created.\r\n" ) );
-    /* aluque */
+    /* Inicializa el sensor de temperatura (I2C2) que lee la aplicación MQTT. */
     BSP_TSENSOR_Init();
-
-    //ftemp=BSP_TSENSOR_ReadTemp();
 
     /* Start the scheduler.  Initialization that requires the OS to be running,
      * including the WiFi initialization, is performed in the RTOS daemon task
@@ -717,67 +704,6 @@ void HAL_TIM_PeriodElapsedCallback( TIM_HandleTypeDef * htim )
     }
 }
 /*-----------------------------------------------------------*/
-
-void StartDefaultTask(void *argument)
-{
-  /* USER CODE BEGIN 5 */
-  /* Infinite loop */
-  for(;;)
-  {
-	//HAL_GPIO_TogglePin(GPIOB,GPIO_PIN_14);
-	HAL_GPIO_TogglePin(GPIOA,GPIO_PIN_5);
-	BSP_LED_Toggle(LED_GREEN);
-    osDelay(1000);
-  }
-  /* USER CODE END 5 */
-}
-
-
-/**
-  * @brief I2C2 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_I2C2_Init(void)
-{
-
-  /* USER CODE BEGIN I2C2_Init 0 */
-
-  /* USER CODE END I2C2_Init 0 */
-
-  /* USER CODE BEGIN I2C2_Init 1 */
-
-  /* USER CODE END I2C2_Init 1 */
-  hi2c2.Instance = I2C2;
-  hi2c2.Init.Timing = 0x00000E14;
-  hi2c2.Init.OwnAddress1 = 0;
-  hi2c2.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
-  hi2c2.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
-  hi2c2.Init.OwnAddress2 = 0;
-  hi2c2.Init.OwnAddress2Masks = I2C_OA2_NOMASK;
-  hi2c2.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
-  hi2c2.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
-  if (HAL_I2C_Init(&hi2c2) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /** Configure Analogue filter
-  */
-  if (HAL_I2CEx_ConfigAnalogFilter(&hi2c2, I2C_ANALOGFILTER_ENABLE) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /** Configure Digital filter
-  */
-  if (HAL_I2CEx_ConfigDigitalFilter(&hi2c2, 0) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN I2C2_Init 2 */
-
-  /* USER CODE END I2C2_Init 2 */
-
-}
 
 int16_t HTS221_T_ReadIntTempDecimals(uint16_t DeviceAddr)
 {

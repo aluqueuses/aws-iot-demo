@@ -31,7 +31,8 @@
  * The Example shown below uses MQTT APIs to create MQTT messages and send them
  * over the mutually authenticated network connection established with the
  * MQTT broker. This example is single threaded and uses statically allocated
- * memory. It uses QoS1 for sending to and receiving messages from the broker.
+ * memory. It publishes the board temperature with QoS0 to a topic it is also
+ * subscribed to.
  *
  * A mutually authenticated TLS connection is used to connect to the
  * MQTT message broker in this example. Define democonfigMQTT_BROKER_ENDPOINT
@@ -85,7 +86,7 @@
 #include "aws_iot_metrics.h"
 
 
-/* aluque */
+/* Board support: LEDs and temperature sensor. */
 int16_t HTS221_T_ReadIntTempDecimals(uint16_t);
 #include <main.h>
 
@@ -133,13 +134,6 @@ int16_t HTS221_T_ReadIntTempDecimals(uint16_t);
     #define democonfigMQTT_BROKER_PORT    clientcredentialMQTT_BROKER_PORT
 #endif
 
-/**
- * @brief The maximum number of times to run the subscribe publish loop in this
- * demo.
- */
-#ifndef democonfigMQTT_MAX_DEMO_COUNT
-    #define democonfigMQTT_MAX_DEMO_COUNT    ( 3 )
-#endif
 /*-----------------------------------------------------------*/
 
 /**
@@ -178,17 +172,6 @@ int16_t HTS221_T_ReadIntTempDecimals(uint16_t);
 #define mqttexampleTOPIC_COUNT                            ( 1 )
 
 /**
- * @brief The MQTT message published in this example.
- */
-#define mqttexampleMESSAGE                                "Hello World!"
-
-/**
- * @brief Time in ticks to wait between each cycle of the demo implemented
- * by RunCoreMqttMutualAuthDemo().
- */
-#define mqttexampleDELAY_BETWEEN_DEMO_ITERATIONS_TICKS    ( pdMS_TO_TICKS( 5000U ) )
-
-/**
  * @brief Timeout for MQTT_ProcessLoop in milliseconds.
  */
 #define mqttexamplePROCESS_LOOP_TIMEOUT_MS                ( 700U )
@@ -217,7 +200,6 @@ int16_t HTS221_T_ReadIntTempDecimals(uint16_t);
  * Note that the process loop also has a timeout, so the total time between
  * publishes is the sum of the two delays.
  */
-/* aluque change to 20s */
 #define mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS          ( pdMS_TO_TICKS( 20000U ) )
 
 /**
@@ -319,23 +301,13 @@ static void prvUpdateSubAckStatus( MQTTPacketInfo_t * pxPacketInfo );
 static BaseType_t prvMQTTSubscribeWithBackoffRetries( MQTTContext_t * pxMQTTContext );
 
 /**
- * @brief Publishes a message mqttexampleMESSAGE on mqttexampleTOPIC topic.
+ * @brief Publishes the current temperature as JSON on mqttexampleTOPIC topic.
  *
  * @param[in] pxMQTTContext MQTT context pointer.
  *
  * @return pdFAIL on failure; pdPASS on successful PUBLISH operation.
  */
 static BaseType_t prvMQTTPublishToTopic( MQTTContext_t * pxMQTTContext );
-
-/**
- * @brief Unsubscribes from the previously subscribed topic as specified
- * in mqttexampleTOPIC.
- *
- * @param[in] pxMQTTContext MQTT context pointer.
- *
- * @return pdFAIL on failure; pdPASS on successful UNSUBSCRIBE request.
- */
-static BaseType_t prvMQTTUnsubscribeFromTopic( MQTTContext_t * pxMQTTContext );
 
 /**
  * @brief The timer query function provided to the MQTT context.
@@ -416,13 +388,6 @@ static uint16_t usPublishPacketIdentifier;
 static uint16_t usSubscribePacketIdentifier;
 
 /**
- * @brief Packet Identifier generated when Unsubscribe request was sent to the broker;
- * it is used to match received Unsubscribe response to the transmitted Unsubscribe
- * request.
- */
-static uint16_t usUnsubscribePacketIdentifier;
-
-/**
  * @brief MQTT packet type received from the MQTT broker.
  *
  * @note Only on receiving incoming PUBLISH, SUBACK, and UNSUBACK, this
@@ -465,20 +430,14 @@ static MQTTFixedBuffer_t xBuffer =
 /*-----------------------------------------------------------*/
 
 /*
- * @brief The example shown below uses MQTT APIs to create MQTT messages and
- * send them over the mutually authenticated network connection established with the
- * MQTT broker. This example is single threaded and uses statically allocated
- * memory. It uses QoS1 for sending to and receiving messages from the broker.
+ * @brief Connects to AWS IoT Core over a mutually authenticated TLS connection,
+ * subscribes to mqttexampleTOPIC and then, forever, publishes the board
+ * temperature on that same topic every mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS.
+ * The green LED toggles after each successful publish whose echo is received
+ * back from the broker.
  *
- * This MQTT client subscribes to the topic as specified in mqttexampleTOPIC at the
- * top of this file by sending a subscribe packet and then waiting for a subscribe
- * acknowledgment (SUBACK).This client will then publish to the same topic it
- * subscribed to, so it will expect all the messages it sends to the broker to be
- * sent back to it from the broker.
- *
- * This example runs for democonfigMQTT_MAX_DEMO_COUNT, if the
- * connection to the broker goes down, the code tries to reconnect to the broker
- * with an exponential backoff mechanism.
+ * Returns EXIT_FAILURE only if the connection or the subscription cannot be
+ * established; otherwise it never returns.
  */
 int RunCoreMqttMutualAuthDemo( bool awsIotMqttMode,
                                const char * pIdentifier,
@@ -486,19 +445,10 @@ int RunCoreMqttMutualAuthDemo( bool awsIotMqttMode,
                                void * pNetworkCredentialInfo,
                                const IotNetworkInterface_t * pNetworkInterface )
 {
-    uint32_t ulPublishCount = 0U, ulTopicCount = 0U;
-    const uint32_t ulMaxPublishCount = 5UL;
     NetworkContext_t xNetworkContext = { 0 };
     MQTTContext_t xMQTTContext = { 0 };
     MQTTStatus_t xMQTTStatus;
-    uint32_t ulDemoRunCount = 0UL, ulDemoSuccessCount = 0UL;
-    TransportSocketStatus_t xNetworkStatus;
-    BaseType_t xIsConnectionEstablished = pdFALSE;
     SecureSocketsTransportParams_t secureSocketsTransportParams = { 0 };
-
-    /* Upon return, pdPASS will indicate a successful demo execution.
-    * pdFAIL will indicate some failures occurred during execution. The
-    * user of this demo must check the logs for any failure codes. */
     BaseType_t xDemoStatus = pdFAIL;
 
     /* Remove compiler warnings about unused parameters. */
@@ -515,171 +465,63 @@ int RunCoreMqttMutualAuthDemo( bool awsIotMqttMode,
     ulGlobalEntryTimeMs = prvGetTimeMs();
     xNetworkContext.pParams = &secureSocketsTransportParams;
 
-    for( ulDemoRunCount = 0UL; ( ulDemoRunCount < democonfigMQTT_MAX_DEMO_COUNT ); ulDemoRunCount++ )
+    /****************************** Connect. ******************************/
+
+    /* Establish a TLS session with the MQTT broker, retrying with exponential
+     * backoff, and then send an MQTT CONNECT packet and wait for CONNACK. */
+    xDemoStatus = prvConnectToServerWithBackoffRetries( &xNetworkContext );
+
+    if( xDemoStatus == pdPASS )
     {
-        /****************************** Connect. ******************************/
+        LogInfo( ( "Creating an MQTT connection to %s.", democonfigMQTT_BROKER_ENDPOINT ) );
+        xDemoStatus = prvCreateMQTTConnectionWithBroker( &xMQTTContext, &xNetworkContext );
+    }
 
-        /* Attempt to establish TLS session with MQTT broker. If connection fails,
-         * retry after a timeout. Timeout value will be exponentially increased until
-         * the maximum number of attempts are reached or the maximum timeout value is reached.
-         * The function returns a failure status if the TLS over TCP connection cannot be established
-         * to the broker after the configured number of attempts. */
-        xDemoStatus = prvConnectToServerWithBackoffRetries( &xNetworkContext );
+    /**************************** Subscribe. ******************************/
 
-        if( xDemoStatus == pdPASS )
-        {
-            /* Set a flag indicating a TLS connection exists. This is done to
-             * disconnect if the loop exits before disconnection happens. */
-            xIsConnectionEstablished = pdTRUE;
+    if( xDemoStatus == pdPASS )
+    {
+        /* If server rejected the subscription request, attempt to resubscribe to topic.
+         * Attempts are made according to the exponential backoff retry strategy
+         * implemented in backoff_algorithm. */
+        xDemoStatus = prvMQTTSubscribeWithBackoffRetries( &xMQTTContext );
+    }
 
-            /* Sends an MQTT Connect packet over the already established TLS connection,
-             * and waits for connection acknowledgment (CONNACK) packet. */
-            LogInfo( ( "Creating an MQTT connection to %s.", democonfigMQTT_BROKER_ENDPOINT ) );
-            xDemoStatus = prvCreateMQTTConnectionWithBroker( &xMQTTContext, &xNetworkContext );
-        }
+    if( xDemoStatus != pdPASS )
+    {
+        LogError( ( "Could not connect and subscribe to %s.", democonfigMQTT_BROKER_ENDPOINT ) );
+        return EXIT_FAILURE;
+    }
 
-        /**************************** Subscribe. ******************************/
+    /************************ Publish and Keep Alive Loop. ************************/
 
-        if( xDemoStatus == pdPASS )
-        {
-            /* If server rejected the subscription request, attempt to resubscribe to topic.
-             * Attempts are made according to the exponential backoff retry strategy
-             * implemented in backoff_algorithm. */
-        	xDemoStatus = prvMQTTSubscribeWithBackoffRetries( &xMQTTContext );
-        }
-
-        /**************************** Publish and Keep Alive Loop. ******************************/
-
-        /* Publish messages with QoS1, send and process Keep alive messages. */
-        /* aluque Run forever, instead of ulMaxPublishCount times */
-        /* for( ulPublishCount = 0;
-             ( ( xDemoStatus == pdPASS ) && ( ulPublishCount < ulMaxPublishCount ) );
-             ulPublishCount++ ) */
-        for(;;)
-        {
-            LogInfo( ( "Publish to the MQTT topic %s.", mqttexampleTOPIC ) );
-            xDemoStatus = prvMQTTPublishToTopic( &xMQTTContext );
-
-            if( xDemoStatus == pdPASS )
-            {
-                /* Process incoming publish echo, since application subscribed to the same
-                 * topic, the broker will send publish message back to the application.
-                 * #prvWaitForPacket will try to receive an incoming PUBLISH packet from broker.
-                 * Please note that PUBACK for the outgoing PUBLISH may also be received before
-                 * receiving an incoming PUBLISH. */
-                /* aluque There's no need to wait for publish from broker */
-            	LogInfo( ( "Attempt to receive publish message from broker." ) );
-                xMQTTStatus = prvWaitForPacket( &xMQTTContext, MQTT_PACKET_TYPE_PUBLISH );
-
-                if( xMQTTStatus != MQTTSuccess )
-                {
-                    xDemoStatus = pdFAIL;
-                }
-
-                /* aluque Toggle LEDs to sign that it is ok */
-            	HAL_GPIO_TogglePin(GPIOA,GPIO_PIN_5);
-            	BSP_LED_Toggle(LED_GREEN);
-            }
-
-
-
-            /* Leave Connection Idle for some time. */
-            LogInfo( ( "Keeping Connection Idle..." ) );
-            vTaskDelay( mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS );
-        }
-
-        /************************ Unsubscribe from the topic. **************************/
+    for( ; ; )
+    {
+        LogInfo( ( "Publish to the MQTT topic %s.", mqttexampleTOPIC ) );
+        xDemoStatus = prvMQTTPublishToTopic( &xMQTTContext );
 
         if( xDemoStatus == pdPASS )
         {
-            LogInfo( ( "Unsubscribe from the MQTT topic %s.", mqttexampleTOPIC ) );
-            xDemoStatus = prvMQTTUnsubscribeFromTopic( &xMQTTContext );
-        }
-
-        if( xDemoStatus == pdPASS )
-        {
-            /* Process incoming UNSUBACK packet from the broker. */
-            xMQTTStatus = prvWaitForPacket( &xMQTTContext, MQTT_PACKET_TYPE_UNSUBACK );
+            /* The application is subscribed to the same topic, so the broker
+             * sends the message back. #prvWaitForPacket processes incoming
+             * packets (and keep alive) until that PUBLISH arrives. */
+            LogInfo( ( "Attempt to receive publish message from broker." ) );
+            xMQTTStatus = prvWaitForPacket( &xMQTTContext, MQTT_PACKET_TYPE_PUBLISH );
 
             if( xMQTTStatus != MQTTSuccess )
             {
                 xDemoStatus = pdFAIL;
             }
+
+            /* Toggle the LEDs to signal a successful publish. */
+            HAL_GPIO_TogglePin( GPIOA, GPIO_PIN_5 );
+            BSP_LED_Toggle( LED_GREEN );
         }
 
-        /**************************** Disconnect. ******************************/
-
-        if( xDemoStatus == pdPASS )
-        {
-            /* Send an MQTT Disconnect packet over the already connected TLS over TCP connection.
-             * There is no corresponding response for the disconnect packet. After sending
-             * disconnect, client must close the network connection. */
-            LogInfo( ( "Disconnecting the MQTT connection with %s.", democonfigMQTT_BROKER_ENDPOINT ) );
-            xMQTTStatus = MQTT_Disconnect( &xMQTTContext );
-        }
-
-        /* We will always close the network connection, even if an error may have occurred during
-         * demo execution, to clean up the system resources that it may have consumed. */
-        if( xIsConnectionEstablished == pdTRUE )
-        {
-            /* Close the network connection.  */
-            xNetworkStatus = SecureSocketsTransport_Disconnect( &xNetworkContext );
-
-            if( xNetworkStatus != TRANSPORT_SOCKET_STATUS_SUCCESS )
-            {
-                xDemoStatus = pdFAIL;
-                LogError( ( "SecureSocketsTransport_Disconnect() failed to close the network connection. "
-                            "StatusCode=%d.", ( int ) xNetworkStatus ) );
-            }
-        }
-
-        /* Reset SUBACK status for each topic filter after completion of subscription request cycle. */
-        for( ulTopicCount = 0; ulTopicCount < mqttexampleTOPIC_COUNT; ulTopicCount++ )
-        {
-            xTopicFilterContext[ ulTopicCount ].xSubAckStatus = MQTTSubAckFailure;
-        }
-
-        if( xDemoStatus == pdPASS )
-        {
-            /* Wait for some time between two iterations to ensure that we do not
-             * bombard the broker. */
-            LogInfo( ( "Demo completed an iteration successfully." ) );
-            LogInfo( ( "Demo iteration %lu completed successfully.", ( ulDemoRunCount + 1UL ) ) );
-
-            /* Update success count. */
-            ulDemoSuccessCount++;
-        }
-        else
-        {
-            /* Demo loop will be repeated for democonfigMQTT_MAX_DEMO_COUNT
-             * times even if current loop resulted in a failure. */
-            LogInfo( ( "Demo failed at iteration %lu.", ( ulDemoRunCount + 1UL ) ) );
-        }
-
-        LogInfo( ( "Short delay before starting the next iteration.... " ) );
-        vTaskDelay( mqttexampleDELAY_BETWEEN_DEMO_ITERATIONS_TICKS );
+        /* Leave Connection Idle for some time. */
+        LogInfo( ( "Keeping Connection Idle..." ) );
+        vTaskDelay( mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS );
     }
-
-    /* Demo run is considered successful if more than half of
-     * #democonfigMQTT_MAX_DEMO_COUNT is successful. */
-    if( ulDemoSuccessCount > ( democonfigMQTT_MAX_DEMO_COUNT / 2 ) )
-    {
-        xDemoStatus = pdPASS;
-        LogInfo( ( "Demo run is successful with %lu successful loops out of total %lu loops.",
-                   ( ulDemoSuccessCount ),
-                   democonfigMQTT_MAX_DEMO_COUNT ) );
-    }
-    else
-    {
-        xDemoStatus = pdFAIL;
-        LogInfo( ( "Demo run failed with %lu failed loops out of total %lu loops."
-                   " RequiredSuccessCounts=%lu.",
-                   ( democonfigMQTT_MAX_DEMO_COUNT - ulDemoSuccessCount ),
-                   democonfigMQTT_MAX_DEMO_COUNT,
-                   ( ( democonfigMQTT_MAX_DEMO_COUNT / 2 ) + 1 ) ) );
-    }
-
-    return ( xDemoStatus == pdPASS ) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 /*-----------------------------------------------------------*/
 
@@ -1010,12 +852,7 @@ static BaseType_t prvMQTTPublishToTopic( MQTTContext_t * pxMQTTContext )
     buffer2[4]='\0';
     sprintf(payLoad,"{\"temp\":\"%s\"}",buffer2);
 
-    //temp=HTS221_T_ReadIntTemp((uint8_t)0xBE);
-    //configPRINTF(("Current temperature is %d\n",temp));
-    //sprintf(payLoad,"%d",temp);
-
-    /* This demo uses QoS1. */
-    /* aluque Change to Qos0 */
+    /* Publish with QoS0. */
     xMQTTPublishInfo.qos = MQTTQoS0;
     xMQTTPublishInfo.retain = false;
     xMQTTPublishInfo.pTopicName = mqttexampleTOPIC;
@@ -1033,45 +870,6 @@ static BaseType_t prvMQTTPublishToTopic( MQTTContext_t * pxMQTTContext )
     {
         xStatus = pdFAIL;
         LogError( ( "Failed to send PUBLISH message to broker: Topic=%s, Error=%s",
-                    mqttexampleTOPIC,
-                    MQTT_Status_strerror( xResult ) ) );
-    }
-
-    return xStatus;
-}
-/*-----------------------------------------------------------*/
-
-static BaseType_t prvMQTTUnsubscribeFromTopic( MQTTContext_t * pxMQTTContext )
-{
-    MQTTStatus_t xResult;
-    MQTTSubscribeInfo_t xMQTTSubscription[ mqttexampleTOPIC_COUNT ];
-    BaseType_t xStatus = pdPASS;
-
-    /* Some fields not used by this demo so start with everything at 0. */
-    ( void ) memset( ( void * ) &xMQTTSubscription, 0x00, sizeof( xMQTTSubscription ) );
-
-    /* Get a unique packet id. */
-    usSubscribePacketIdentifier = MQTT_GetPacketId( pxMQTTContext );
-
-    /* Subscribe to the mqttexampleTOPIC topic filter. This example subscribes to
-     * only one topic and uses QoS1. */
-    xMQTTSubscription[ 0 ].qos = MQTTQoS1;
-    xMQTTSubscription[ 0 ].pTopicFilter = mqttexampleTOPIC;
-    xMQTTSubscription[ 0 ].topicFilterLength = ( uint16_t ) strlen( mqttexampleTOPIC );
-
-    /* Get next unique packet identifier. */
-    usUnsubscribePacketIdentifier = MQTT_GetPacketId( pxMQTTContext );
-
-    /* Send UNSUBSCRIBE packet. */
-    xResult = MQTT_Unsubscribe( pxMQTTContext,
-                                xMQTTSubscription,
-                                sizeof( xMQTTSubscription ) / sizeof( MQTTSubscribeInfo_t ),
-                                usUnsubscribePacketIdentifier );
-
-    if( xResult != MQTTSuccess )
-    {
-        xStatus = pdFAIL;
-        LogError( ( "Failed to send UNSUBSCRIBE request to broker: TopicFilter=%s, Error=%s",
                     mqttexampleTOPIC,
                     MQTT_Status_strerror( xResult ) ) );
     }
@@ -1116,16 +914,6 @@ static void prvMQTTProcessResponse( MQTTPacketInfo_t * pxIncomingPacket,
 
             /* Make sure ACK packet identifier matches with Request packet identifier. */
             configASSERT( usSubscribePacketIdentifier == usPacketId );
-            break;
-
-        case MQTT_PACKET_TYPE_UNSUBACK:
-            LogInfo( ( "Unsubscribed from the topic %s.", mqttexampleTOPIC ) );
-
-            /* Update the packet type received to UNSUBACK. */
-            usPacketTypeReceived = MQTT_PACKET_TYPE_UNSUBACK;
-
-            /* Make sure ACK packet identifier matches with Request packet identifier. */
-            configASSERT( usUnsubscribePacketIdentifier == usPacketId );
             break;
 
         case MQTT_PACKET_TYPE_PINGRESP:
