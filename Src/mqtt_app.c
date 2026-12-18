@@ -115,8 +115,15 @@
     #define democonfigCLIENT_IDENTIFIER    clientcredentialIOT_THING_NAME
 #endif
 
-/** @brief Topic the application subscribes and publishes to. */
+/** @brief Topic the temperature is published to. The application also
+ * subscribes to it to receive the echo of each message. */
 #define mqttexampleTOPIC                             democonfigCLIENT_IDENTIFIER "/example/topic"
+
+/** @brief Topic for messages sent to the board (commands). */
+#define mqttexampleCOMMAND_TOPIC                     democonfigCLIENT_IDENTIFIER "/cmd"
+
+/** @brief Maximum number of subscribed topics. */
+#define mqttMAX_SUBSCRIPTIONS                        ( 4U )
 
 /** @brief Backoff parameters for retrying the TLS connection and the subscription. */
 #define mqttexampleRETRY_MAX_ATTEMPTS                ( 5U )
@@ -159,6 +166,47 @@ struct NetworkContext
 {
     SecureSocketsTransportParams_t * pParams;
 };
+
+/**
+ * @brief Function called when a PUBLISH arrives on a subscribed topic.
+ *
+ * It runs inside MQTT_ProcessLoop(), in the application task: keep it short
+ * and do not call MQTT functions from it. The buffers are only valid during
+ * the call and are not '\0'-terminated.
+ */
+typedef void ( * MqttMessageHandler_t )( const char * pcTopic,
+                                         uint16_t usTopicLength,
+                                         const char * pcPayload,
+                                         size_t xPayloadLength );
+
+/** @brief A subscribed topic filter and the function that handles its messages. */
+typedef struct
+{
+    const char * pcTopicFilter;
+    MqttMessageHandler_t pxHandler;
+} MqttSubscription_t;
+
+/*----------------------- Message handlers --------------------------*/
+
+/* Add a handler here for each new topic and list it in xSubscriptions
+ * inside vMqttAppTask(). */
+
+/**
+ * @brief Echo of the temperature published by this board. Nothing to do:
+ * prvWaitForPacket() already uses it to check that the connection works.
+ */
+static void prvHandleTemperatureMessage( const char * pcTopic,
+                                         uint16_t usTopicLength,
+                                         const char * pcPayload,
+                                         size_t xPayloadLength );
+
+/**
+ * @brief Message sent to the board on mqttexampleCOMMAND_TOPIC.
+ */
+static void prvHandleCommandMessage( const char * pcTopic,
+                                     uint16_t usTopicLength,
+                                     const char * pcPayload,
+                                     size_t xPayloadLength );
 
 /*-------------------------- Helpers --------------------------------*/
 
@@ -208,13 +256,15 @@ static BaseType_t prvCreateMQTTConnectionWithBroker( MQTTContext_t * pxMQTTConte
                                                      uint32_t ulConnackTimeoutMs );
 
 /**
- * @brief Subscribes to pcTopic and waits for SUBACK, retrying according to
- * pxRetryParams if the broker rejects the subscription.
+ * @brief Subscribes to pcTopicFilter and waits for SUBACK, retrying according
+ * to pxRetryParams if the broker rejects the subscription. Once accepted,
+ * messages matching the filter are passed to pxHandler.
  *
  * @return pdPASS if the subscription was accepted; pdFAIL otherwise.
  */
 static BaseType_t prvMQTTSubscribeWithBackoffRetries( MQTTContext_t * pxMQTTContext,
-                                                      const char * pcTopic,
+                                                      const char * pcTopicFilter,
+                                                      MqttMessageHandler_t pxHandler,
                                                       BackoffAlgorithmContext_t * pxRetryParams,
                                                       uint32_t ulAckTimeoutMs );
 
@@ -236,12 +286,14 @@ static void prvBuildTemperaturePayload( char * pcBuffer,
 
 /**
  * @brief Runs MQTT_ProcessLoop() until a packet of type usPacketType arrives
- * or ulTimeoutMs elapses.
+ * or ulTimeoutMs elapses. For MQTT_PACKET_TYPE_PUBLISH, pcTopic (if not NULL)
+ * is the topic the PUBLISH must arrive on; other topics keep waiting.
  *
  * @return pdPASS if the packet arrived; pdFAIL otherwise.
  */
 static BaseType_t prvWaitForPacket( MQTTContext_t * pxMQTTContext,
                                     uint16_t usPacketType,
+                                    const char * pcTopic,
                                     uint32_t ulTimeoutMs );
 
 /* Time source and callbacks required by the MQTT library. */
@@ -265,17 +317,33 @@ static uint32_t ulGlobalEntryTimeMs;
 static uint16_t usPublishPacketIdentifier;
 static uint16_t usSubscribePacketIdentifier;
 
-/** @brief Type of the last expected packet received (PUBLISH or SUBACK). */
-static uint16_t usPacketTypeReceived = 0U;
+/** @brief Packet prvWaitForPacket() is waiting for, set by the callback when it arrives. */
+static uint16_t usAwaitedPacketType = 0U;
+static BaseType_t xAwaitedPacketReceived = pdFALSE;
 
-/** @brief Subscribed topic and the status the broker returned in SUBACK. */
-static const char * pcSubscribedTopic = NULL;
+/** @brief Topic prvWaitForPacket() is waiting a PUBLISH on (NULL: any topic). */
+static const char * pcAwaitedTopic = NULL;
+
+/** @brief Status the broker returned in the last SUBACK. */
 static MQTTSubAckStatus_t xSubAckStatus = MQTTSubAckFailure;
+
+/** @brief Accepted subscriptions, used to dispatch incoming messages. */
+static MqttSubscription_t xSubscriptions[ mqttMAX_SUBSCRIPTIONS ];
+static uint32_t ulSubscriptionCount = 0U;
 
 /*-----------------------------------------------------------*/
 
 void vMqttAppTask( void * pvParameters )
 {
+    /* Topics the application subscribes to and the function that handles the
+     * messages received on each one. To add a topic, add a line here (and
+     * raise mqttMAX_SUBSCRIPTIONS if needed). The AWS IoT policy of the
+     * device must allow subscribing to and receiving from every topic. */
+    static const MqttSubscription_t xAppSubscriptions[] =
+    {
+        { mqttexampleTOPIC,         prvHandleTemperatureMessage },
+        { mqttexampleCOMMAND_TOPIC, prvHandleCommandMessage     },
+    };
     static uint8_t ucNetworkBuffer[ democonfigNETWORK_BUFFER_SIZE ];
     const MQTTFixedBuffer_t xNetworkBuffer = { ucNetworkBuffer, sizeof( ucNetworkBuffer ) };
     NetworkContext_t xNetworkContext = { 0 };
@@ -283,6 +351,7 @@ void vMqttAppTask( void * pvParameters )
     SecureSocketsTransportParams_t secureSocketsTransportParams = { 0 };
     BackoffAlgorithmContext_t xRetryParams;
     char cPayload[ 32 ];
+    uint32_t ulIndex;
     BaseType_t xStatus;
     BaseType_t xIsTlsConnected;
     BaseType_t xIsMqttConnected;
@@ -334,14 +403,20 @@ void vMqttAppTask( void * pvParameters )
 
         /**************************** Subscribe. ******************************/
 
-        if( xStatus == pdPASS )
+        /* A new connection starts with a clean session and no subscriptions. */
+        ulSubscriptionCount = 0U;
+
+        for( ulIndex = 0U;
+             ( xStatus == pdPASS ) && ( ulIndex < ( sizeof( xAppSubscriptions ) / sizeof( xAppSubscriptions[ 0 ] ) ) );
+             ulIndex++ )
         {
             BackoffAlgorithm_InitializeParams( &xRetryParams,
                                                mqttexampleRETRY_BACKOFF_BASE_MS,
                                                mqttexampleRETRY_MAX_BACKOFF_DELAY_MS,
                                                mqttexampleRETRY_MAX_ATTEMPTS );
             xStatus = prvMQTTSubscribeWithBackoffRetries( &xMQTTContext,
-                                                          mqttexampleTOPIC,
+                                                          xAppSubscriptions[ ulIndex ].pcTopicFilter,
+                                                          xAppSubscriptions[ ulIndex ].pxHandler,
                                                           &xRetryParams,
                                                           mqttexampleWAIT_FOR_PACKET_TIMEOUT_MS );
         }
@@ -358,8 +433,11 @@ void vMqttAppTask( void * pvParameters )
 
             if( xStatus == pdPASS )
             {
+                /* Wait for the echo on the temperature topic; messages on other
+                 * topics are handled meanwhile but do not count as the echo. */
                 xStatus = prvWaitForPacket( &xMQTTContext,
                                             MQTT_PACKET_TYPE_PUBLISH,
+                                            mqttexampleTOPIC,
                                             mqttexampleWAIT_FOR_PACKET_TIMEOUT_MS );
             }
 
@@ -388,6 +466,39 @@ void vMqttAppTask( void * pvParameters )
 
         vTaskDelay( mqttexampleDELAY_BEFORE_RECONNECT_TICKS );
     }
+}
+/*-----------------------------------------------------------*/
+
+static void prvHandleTemperatureMessage( const char * pcTopic,
+                                         uint16_t usTopicLength,
+                                         const char * pcPayload,
+                                         size_t xPayloadLength )
+{
+    LogInfo( ( "Echo received on %.*s: %.*s",
+               usTopicLength, pcTopic, ( int ) xPayloadLength, pcPayload ) );
+}
+/*-----------------------------------------------------------*/
+
+static void prvHandleCommandMessage( const char * pcTopic,
+                                     uint16_t usTopicLength,
+                                     const char * pcPayload,
+                                     size_t xPayloadLength )
+{
+    LogInfo( ( "Command received on %.*s: %.*s",
+               usTopicLength, pcTopic, ( int ) xPayloadLength, pcPayload ) );
+
+    /* TODO: act on the command. For example, to switch the green LED with
+     * the messages "on" and "off":
+     *
+     * if( ( xPayloadLength == 2U ) && ( strncmp( pcPayload, "on", 2U ) == 0 ) )
+     * {
+     *     BSP_LED_On( LED_GREEN );
+     * }
+     * else if( ( xPayloadLength == 3U ) && ( strncmp( pcPayload, "off", 3U ) == 0 ) )
+     * {
+     *     BSP_LED_Off( LED_GREEN );
+     * }
+     */
 }
 /*-----------------------------------------------------------*/
 
@@ -562,50 +673,57 @@ static BaseType_t prvCreateMQTTConnectionWithBroker( MQTTContext_t * pxMQTTConte
 /*-----------------------------------------------------------*/
 
 static BaseType_t prvMQTTSubscribeWithBackoffRetries( MQTTContext_t * pxMQTTContext,
-                                                      const char * pcTopic,
+                                                      const char * pcTopicFilter,
+                                                      MqttMessageHandler_t pxHandler,
                                                       BackoffAlgorithmContext_t * pxRetryParams,
                                                       uint32_t ulAckTimeoutMs )
 {
     MQTTStatus_t xResult;
     MQTTSubscribeInfo_t xSubscription = { 0 };
-    BaseType_t xStatus;
+
+    if( ulSubscriptionCount >= mqttMAX_SUBSCRIPTIONS )
+    {
+        LogError( ( "Cannot subscribe to %s: raise mqttMAX_SUBSCRIPTIONS.", pcTopicFilter ) );
+        return pdFAIL;
+    }
 
     xSubscription.qos = MQTTQoS1;
-    xSubscription.pTopicFilter = pcTopic;
-    xSubscription.topicFilterLength = ( uint16_t ) strlen( pcTopic );
-
-    /* Remembered for the callback, which checks incoming PUBLISH against it. */
-    pcSubscribedTopic = pcTopic;
+    xSubscription.pTopicFilter = pcTopicFilter;
+    xSubscription.topicFilterLength = ( uint16_t ) strlen( pcTopicFilter );
 
     do
     {
         xSubAckStatus = MQTTSubAckFailure;
         usSubscribePacketIdentifier = MQTT_GetPacketId( pxMQTTContext );
 
-        LogInfo( ( "Attempt to subscribe to the MQTT topic %s.", pcTopic ) );
+        LogInfo( ( "Attempt to subscribe to the MQTT topic %s.", pcTopicFilter ) );
         xResult = MQTT_Subscribe( pxMQTTContext, &xSubscription, 1U, usSubscribePacketIdentifier );
 
         if( xResult != MQTTSuccess )
         {
             LogError( ( "Failed to SUBSCRIBE to MQTT topic %s. Error=%s",
-                        pcTopic, MQTT_Status_strerror( xResult ) ) );
+                        pcTopicFilter, MQTT_Status_strerror( xResult ) ) );
             return pdFAIL;
         }
 
         /* The callback stores the broker's answer in xSubAckStatus. */
-        xStatus = prvWaitForPacket( pxMQTTContext, MQTT_PACKET_TYPE_SUBACK, ulAckTimeoutMs );
-
-        if( xStatus != pdPASS )
+        if( prvWaitForPacket( pxMQTTContext, MQTT_PACKET_TYPE_SUBACK, NULL, ulAckTimeoutMs ) != pdPASS )
         {
             return pdFAIL;
         }
 
         if( xSubAckStatus != MQTTSubAckFailure )
         {
+            LogInfo( ( "Subscribed to the topic %s with maximum QoS %u.", pcTopicFilter, xSubAckStatus ) );
+
+            /* From now on, messages matching the filter go to pxHandler. */
+            xSubscriptions[ ulSubscriptionCount ].pcTopicFilter = pcTopicFilter;
+            xSubscriptions[ ulSubscriptionCount ].pxHandler = pxHandler;
+            ulSubscriptionCount++;
             return pdPASS;
         }
 
-        LogWarn( ( "Server rejected subscription request. Attempting to re-subscribe to topic %s.", pcTopic ) );
+        LogWarn( ( "Server rejected subscription request. Attempting to re-subscribe to topic %s.", pcTopicFilter ) );
     } while( prvBackoffForRetry( pxRetryParams ) == pdPASS );
 
     return pdFAIL;
@@ -659,25 +777,35 @@ static void prvBuildTemperaturePayload( char * pcBuffer,
 
 static BaseType_t prvWaitForPacket( MQTTContext_t * pxMQTTContext,
                                     uint16_t usPacketType,
+                                    const char * pcTopic,
                                     uint32_t ulTimeoutMs )
 {
     MQTTStatus_t xMQTTStatus = MQTTSuccess;
     uint32_t ulStartMs = prvGetTimeMs();
 
-    /* The event callback sets usPacketTypeReceived. */
-    usPacketTypeReceived = 0U;
+    /* The event callback sets xAwaitedPacketReceived when a packet of this
+     * type arrives (for a PUBLISH, only if it arrives on pcAwaitedTopic). */
+    usAwaitedPacketType = usPacketType;
+    pcAwaitedTopic = pcTopic;
+    xAwaitedPacketReceived = pdFALSE;
 
-    while( ( usPacketTypeReceived != usPacketType ) &&
+    while( ( xAwaitedPacketReceived == pdFALSE ) &&
            ( xMQTTStatus == MQTTSuccess ) &&
            ( ( prvGetTimeMs() - ulStartMs ) < ulTimeoutMs ) )
     {
         xMQTTStatus = MQTT_ProcessLoop( pxMQTTContext, mqttPROCESS_LOOP_SLICE_MS );
     }
 
-    if( usPacketTypeReceived != usPacketType )
+    usAwaitedPacketType = 0U;
+    pcAwaitedTopic = NULL;
+
+    if( xAwaitedPacketReceived == pdFALSE )
     {
-        LogError( ( "Did not receive packet type %02X within %lu ms. Status=%s",
-                    usPacketType, ulTimeoutMs, MQTT_Status_strerror( xMQTTStatus ) ) );
+        LogError( ( "Did not receive packet type %02X%s%s within %lu ms. Status=%s",
+                    usPacketType,
+                    ( pcTopic != NULL ) ? " on " : "",
+                    ( pcTopic != NULL ) ? pcTopic : "",
+                    ulTimeoutMs, MQTT_Status_strerror( xMQTTStatus ) ) );
         return pdFAIL;
     }
 
@@ -699,19 +827,16 @@ static void prvMQTTProcessResponse( MQTTPacketInfo_t * pxIncomingPacket,
             break;
 
         case MQTT_PACKET_TYPE_SUBACK:
-            usPacketTypeReceived = MQTT_PACKET_TYPE_SUBACK;
+            if( usAwaitedPacketType == MQTT_PACKET_TYPE_SUBACK )
+            {
+                xAwaitedPacketReceived = pdTRUE;
+            }
 
             /* One status code per topic filter; this application subscribes to one. */
             if( ( MQTT_GetSubAckStatusCodes( pxIncomingPacket, &pucPayload, &xSize ) == MQTTSuccess ) &&
                 ( xSize > 0U ) )
             {
                 xSubAckStatus = ( MQTTSubAckStatus_t ) pucPayload[ 0 ];
-            }
-
-            if( xSubAckStatus != MQTTSubAckFailure )
-            {
-                LogInfo( ( "Subscribed to the topic %s with maximum QoS %u.",
-                           pcSubscribedTopic, xSubAckStatus ) );
             }
 
             configASSERT( usSubscribePacketIdentifier == usPacketId );
@@ -730,23 +855,42 @@ static void prvMQTTProcessResponse( MQTTPacketInfo_t * pxIncomingPacket,
 
 static void prvMQTTProcessIncomingPublish( MQTTPublishInfo_t * pxPublishInfo )
 {
+    uint32_t ulIndex;
+    bool xIsMatch = false;
+
     configASSERT( pxPublishInfo != NULL );
 
-    usPacketTypeReceived = MQTT_PACKET_TYPE_PUBLISH;
-
-    if( ( pcSubscribedTopic != NULL ) &&
-        ( pxPublishInfo->topicNameLength == strlen( pcSubscribedTopic ) ) &&
-        ( 0 == strncmp( pcSubscribedTopic, pxPublishInfo->pTopicName, pxPublishInfo->topicNameLength ) ) )
+    /* Tell prvWaitForPacket() if this is the PUBLISH it is waiting for. */
+    if( ( usAwaitedPacketType == MQTT_PACKET_TYPE_PUBLISH ) &&
+        ( ( pcAwaitedTopic == NULL ) ||
+          ( ( pxPublishInfo->topicNameLength == strlen( pcAwaitedTopic ) ) &&
+            ( strncmp( pcAwaitedTopic, pxPublishInfo->pTopicName, pxPublishInfo->topicNameLength ) == 0 ) ) ) )
     {
-        LogInfo( ( "Incoming Publish on %.*s: %.*s",
-                   pxPublishInfo->topicNameLength,
-                   pxPublishInfo->pTopicName,
-                   pxPublishInfo->payloadLength,
-                   pxPublishInfo->pPayload ) );
+        xAwaitedPacketReceived = pdTRUE;
     }
-    else
+
+    /* Pass the message to the handler of the first subscription whose filter
+     * matches the topic (MQTT wildcards + and # are supported). */
+    for( ulIndex = 0U; ( ulIndex < ulSubscriptionCount ) && ( xIsMatch == false ); ulIndex++ )
     {
-        LogInfo( ( "Incoming Publish Topic Name: %.*s does not match subscribed topic.",
+        ( void ) MQTT_MatchTopic( pxPublishInfo->pTopicName,
+                                  pxPublishInfo->topicNameLength,
+                                  xSubscriptions[ ulIndex ].pcTopicFilter,
+                                  ( uint16_t ) strlen( xSubscriptions[ ulIndex ].pcTopicFilter ),
+                                  &xIsMatch );
+
+        if( xIsMatch == true )
+        {
+            xSubscriptions[ ulIndex ].pxHandler( pxPublishInfo->pTopicName,
+                                                 pxPublishInfo->topicNameLength,
+                                                 ( const char * ) pxPublishInfo->pPayload,
+                                                 pxPublishInfo->payloadLength );
+        }
+    }
+
+    if( xIsMatch == false )
+    {
+        LogWarn( ( "Incoming Publish on %.*s does not match any subscription.",
                    pxPublishInfo->topicNameLength,
                    pxPublishInfo->pTopicName ) );
     }

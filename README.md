@@ -16,7 +16,12 @@ compilan para esta aplicación.
    dispositivo. Cópialo de `aws_clientcredential_keys.h.example`. Está en
    `.gitignore` y no debe subirse al repositorio.
 
-El topic es `<Thing name>/example/topic`.
+Topics:
+
+- `<Thing name>/example/topic`: la placa publica aquí la temperatura y se suscribe para recibir el eco.
+- `<Thing name>/cmd`: mensajes hacia la placa. Se tratan en `prvHandleCommandMessage()` (`Src/mqtt_app.c`).
+
+Para añadir un topic, se añade una línea a `xAppSubscriptions` en `vMqttAppTask()` con su función manejadora. La política de AWS IoT del dispositivo debe permitir suscribirse a esos topics y recibir de ellos.
 
 ## Compilar
 
