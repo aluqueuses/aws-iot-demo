@@ -1,0 +1,9 @@
+# Salidas de compilación
+build/
+projects/st/stm32l475_discovery/ac6/aws_demos/Debug/
+projects/st/stm32l475_discovery/ac6/aws_demos/.settings/
+
+# Credenciales del dispositivo: nunca al repositorio
+Src/aws_clientcredential_keys.h
+*.private.key
+*-private.pem.key
