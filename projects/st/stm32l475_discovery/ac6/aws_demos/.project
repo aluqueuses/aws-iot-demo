@@ -36,16 +36,6 @@
 			<locationURI>AWS_IOT_MCU_ROOT/vendors/st/boards/stm32l475_discovery/aws_demos/config_files/FreeRTOSConfig.h</locationURI>
 		</link>
 		<link>
-			<name>config_files/aws_demo_config.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/vendors/st/boards/stm32l475_discovery/aws_demos/config_files/aws_demo_config.h</locationURI>
-		</link>
-		<link>
-			<name>config_files/aws_iot_network_config.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/vendors/st/boards/stm32l475_discovery/aws_demos/config_files/aws_iot_network_config.h</locationURI>
-		</link>
-		<link>
 			<name>config_files/aws_wifi_config.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/vendors/st/boards/stm32l475_discovery/aws_demos/config_files/aws_wifi_config.h</locationURI>
@@ -191,34 +181,19 @@
 			<locationURI>AWS_IOT_MCU_ROOT/vendors/st/boards/stm32l475_discovery/aws_demos/application_code/st_code/vl53l0x_proximity.h</locationURI>
 		</link>
 		<link>
-			<name>Src/mqtt_demo_mutual_auth.c</name>
+			<name>Src/mqtt_app.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/mqtt_demo_mutual_auth.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/mqtt_app.c</locationURI>
 		</link>
 		<link>
-			<name>Src/aws_demo.c</name>
+			<name>Src/mqtt_app.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_demo.c</locationURI>
-		</link>
-		<link>
-			<name>Src/iot_demo_freertos.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_freertos.c</locationURI>
-		</link>
-		<link>
-			<name>Src/iot_demo_runner.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_runner.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/mqtt_app.h</locationURI>
 		</link>
 		<link>
 			<name>Src/aws_clientcredential.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_clientcredential.h</locationURI>
-		</link>
-		<link>
-			<name>Src/aws_demo.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_demo.h</locationURI>
 		</link>
 		<link>
 			<name>Src/aws_iot_metrics.h</name>
@@ -229,26 +204,6 @@
 			<name>Src/iot_config_common.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_config_common.h</locationURI>
-		</link>
-		<link>
-			<name>Src/iot_demo_logging.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_logging.h</locationURI>
-		</link>
-		<link>
-			<name>Src/iot_demo_runner.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_runner.h</locationURI>
-		</link>
-		<link>
-			<name>Src/aws_iot_network_manager.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_iot_network_manager.c</locationURI>
-		</link>
-		<link>
-			<name>Src/iot_network_manager_private.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_network_manager_private.h</locationURI>
 		</link>
 		<link>
 			<name>freertos_kernel/include/FreeRTOS.h</name>
@@ -319,11 +274,6 @@
 			<name>freertos_kernel/include/timers.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/freertos_kernel/include/timers.h</locationURI>
-		</link>
-		<link>
-			<name>libraries/logging/iot_logging.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/logging/iot_logging.c</locationURI>
 		</link>
 		<link>
 			<name>libraries/logging/iot_logging_task_dynamic_buffers.c</name>
@@ -576,19 +526,9 @@
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/common_io/include/iot_uart.h</locationURI>
 		</link>
 		<link>
-			<name>libraries/abstractions/platform/freertos/iot_clock_freertos.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/freertos/iot_clock_freertos.c</locationURI>
-		</link>
-		<link>
 			<name>libraries/abstractions/platform/freertos/iot_metrics.c</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/freertos/iot_metrics.c</locationURI>
-		</link>
-		<link>
-			<name>libraries/abstractions/platform/freertos/iot_network_freertos.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/freertos/iot_network_freertos.c</locationURI>
 		</link>
 		<link>
 			<name>libraries/abstractions/platform/freertos/iot_threads_freertos.c</name>
@@ -624,11 +564,6 @@
 			<name>libraries/abstractions/wifi/include/iot_wifi.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/wifi/include/iot_wifi.h</locationURI>
-		</link>
-		<link>
-			<name>libraries/c_sdk/standard/common/iot_init.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/c_sdk/standard/common/iot_init.c</locationURI>
 		</link>
 		<link>
 			<name>libraries/coreMQTT/source/include/core_mqtt.h</name>
@@ -946,19 +881,9 @@
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/pkcs11/corePKCS11/source/core_pki_utils.c</locationURI>
 		</link>
 		<link>
-			<name>libraries/abstractions/platform/include/platform/iot_clock.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/include/platform/iot_clock.h</locationURI>
-		</link>
-		<link>
 			<name>libraries/abstractions/platform/include/platform/iot_metrics.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/include/platform/iot_metrics.h</locationURI>
-		</link>
-		<link>
-			<name>libraries/abstractions/platform/include/platform/iot_network.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/include/platform/iot_network.h</locationURI>
 		</link>
 		<link>
 			<name>libraries/abstractions/platform/include/platform/iot_threads.h</name>
@@ -966,34 +891,14 @@
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/include/platform/iot_threads.h</locationURI>
 		</link>
 		<link>
-			<name>libraries/abstractions/platform/include/types/iot_network_types.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/include/types/iot_network_types.h</locationURI>
-		</link>
-		<link>
 			<name>libraries/abstractions/platform/include/types/iot_platform_types.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/include/types/iot_platform_types.h</locationURI>
 		</link>
 		<link>
-			<name>libraries/c_sdk/standard/common/include/iot_init.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/c_sdk/standard/common/include/iot_init.h</locationURI>
-		</link>
-		<link>
 			<name>libraries/c_sdk/standard/common/include/iot_linear_containers.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/c_sdk/standard/common/include/iot_linear_containers.h</locationURI>
-		</link>
-		<link>
-			<name>libraries/c_sdk/standard/common/include/iot_taskpool.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/c_sdk/standard/common/include/iot_taskpool.h</locationURI>
-		</link>
-		<link>
-			<name>libraries/c_sdk/standard/common/taskpool/iot_taskpool.c</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/c_sdk/standard/common/taskpool/iot_taskpool.c</locationURI>
 		</link>
 		<link>
 			<name>libraries/freertos_plus/standard/crypto/include/iot_crypto.h</name>
@@ -1236,24 +1141,9 @@
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/pkcs11/corePKCS11/source/include/core_pki_utils.h</locationURI>
 		</link>
 		<link>
-			<name>libraries/abstractions/platform/freertos/include/platform/iot_network_freertos.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/freertos/include/platform/iot_network_freertos.h</locationURI>
-		</link>
-		<link>
 			<name>libraries/abstractions/platform/freertos/include/platform/iot_platform_types_freertos.h</name>
 			<type>1</type>
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/abstractions/platform/freertos/include/platform/iot_platform_types_freertos.h</locationURI>
-		</link>
-		<link>
-			<name>libraries/c_sdk/standard/common/include/private/iot_taskpool_internal.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/c_sdk/standard/common/include/private/iot_taskpool_internal.h</locationURI>
-		</link>
-		<link>
-			<name>libraries/c_sdk/standard/common/include/types/iot_taskpool_types.h</name>
-			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/libraries/c_sdk/standard/common/include/types/iot_taskpool_types.h</locationURI>
 		</link>
 		<link>
 			<name>vendors/st/boards/stm32l475_discovery/ports/common_io/iot_i2c.c</name>

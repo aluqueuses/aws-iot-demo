@@ -19,12 +19,8 @@ KEYS := Src/aws_clientcredential_keys.h
 
 SRCS := \
     Src/pkcs11_helpers.c \
-    Src/mqtt_demo_mutual_auth.c \
-    Src/aws_demo.c \
-    Src/iot_demo_freertos.c \
-    Src/iot_demo_runner.c \
+    Src/mqtt_app.c \
     Src/aws_dev_mode_key_provisioning.c \
-    Src/aws_iot_network_manager.c \
     freertos_kernel/event_groups.c \
     freertos_kernel/list.c \
     freertos_kernel/portable/GCC/ARM_CM4F/port.c \
@@ -65,19 +61,14 @@ SRCS := \
     libraries/abstractions/pkcs11/corePKCS11/source/core_pkcs11.c \
     libraries/abstractions/pkcs11/corePKCS11/source/core_pki_utils.c \
     libraries/abstractions/pkcs11/corePKCS11/source/portable/mbedtls/core_pkcs11_mbedtls.c \
-    libraries/abstractions/platform/freertos/iot_clock_freertos.c \
     libraries/abstractions/platform/freertos/iot_metrics.c \
-    libraries/abstractions/platform/freertos/iot_network_freertos.c \
     libraries/abstractions/platform/freertos/iot_threads_freertos.c \
     libraries/abstractions/transport/secure_sockets/transport_secure_sockets.c \
-    libraries/c_sdk/standard/common/iot_init.c \
-    libraries/c_sdk/standard/common/taskpool/iot_taskpool.c \
     libraries/coreMQTT/source/core_mqtt.c \
     libraries/coreMQTT/source/core_mqtt_serializer.c \
     libraries/coreMQTT/source/core_mqtt_state.c \
     libraries/freertos_plus/standard/crypto/src/iot_crypto.c \
     libraries/freertos_plus/standard/utils/src/iot_system_init.c \
-    libraries/logging/iot_logging.c \
     libraries/logging/iot_logging_task_dynamic_buffers.c \
     Src/main.c \
     vendors/st/boards/stm32l475_discovery/aws_demos/application_code/st_code/cmsis_os.c \

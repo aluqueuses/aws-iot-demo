@@ -34,7 +34,7 @@ PC con el certificado del dispositivo.
 
 | Directorio | Contenido |
 |---|---|
-| `Src/` | Código de la aplicación: `main.c` (arranque del hardware, Wi-Fi y lanzamiento de la app), `mqtt_demo_mutual_auth.c` (conexión, suscripción y bucle de publicación), lanzador de la tarea y gestor de red, aprovisionamiento de claves y credenciales |
+| `Src/` | Código de la aplicación: `main.c` (arranque del hardware y la Wi-Fi, aprovisionamiento de claves y creación de la tarea), `mqtt_app.c` (tarea única `vMqttAppTask`: Wi-Fi, TLS + MQTT, suscripción, publicación y reconexión), credenciales |
 | `vendors/st/boards/stm32l475_discovery/aws_demos/config_files/` | Configuración de FreeRTOS, coreMQTT, PKCS#11, Wi-Fi y de la app |
 | `libraries/` | coreMQTT, backoff, Secure Sockets, PKCS#11, mbedTLS (solo criptografía) y utilidades |
 | `freertos_kernel/` | Kernel de FreeRTOS (port ARM_CM4F, heap_5) |

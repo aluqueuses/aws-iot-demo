@@ -42,7 +42,7 @@
 #include "task.h"
 
 /* Demo includes */
-#include "aws_demo.h"
+#include "mqtt_app.h"
 #include "iot_system_init.h"
 #include "iot_logging_task.h"
 #include "iot_wifi.h"
@@ -176,8 +176,9 @@ void vApplicationDaemonTaskStartupHook( void )
                 prvCheckWiFiFirmwareVersion();
             #endif /* USE_OFFLOAD_SSL */
 
-            /* Start demos. */
-            DEMO_RUNNER_RunDemos();
+            /* Start the MQTT application task. */
+            xTaskCreate( vMqttAppTask, "MQTT", appMQTT_TASK_STACK_SIZE, NULL,
+                         appMQTT_TASK_PRIORITY, NULL );
         }
     }
     else
@@ -241,6 +242,39 @@ void vApplicationGetTimerTaskMemory( StaticTask_t ** ppxTimerTaskTCBBuffer,
      * Note that, as the array is necessarily of type StackType_t,
      * configMINIMAL_STACK_SIZE is specified in words, not bytes. */
     *pulTimerTaskStackSize = configTIMER_TASK_STACK_DEPTH;
+}
+/*-----------------------------------------------------------*/
+
+/**
+ * @brief Called if pvPortMalloc() fails: the FreeRTOS heap is exhausted.
+ */
+void vApplicationMallocFailedHook( void )
+{
+    configPRINT_STRING( ( "ERROR: Malloc failed to allocate memory\r\n" ) );
+    taskDISABLE_INTERRUPTS();
+
+    for( ; ; )
+    {
+    }
+}
+/*-----------------------------------------------------------*/
+
+/**
+ * @brief Called when a task stack overflow is detected
+ * (configCHECK_FOR_STACK_OVERFLOW).
+ */
+void vApplicationStackOverflowHook( TaskHandle_t xTask,
+                                    char * pcTaskName )
+{
+    configPRINT_STRING( ( "ERROR: stack overflow\r\n" ) );
+    portDISABLE_INTERRUPTS();
+
+    ( void ) xTask;
+    ( void ) pcTaskName;
+
+    for( ; ; )
+    {
+    }
 }
 /*-----------------------------------------------------------*/
 

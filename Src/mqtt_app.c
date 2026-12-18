@@ -25,8 +25,8 @@
  */
 
 /*
- * Demo for showing use of the MQTT API using a mutually authenticated
- * network connection.
+ * MQTT application: publishes the board temperature to AWS IoT Core over a
+ * mutually authenticated TLS connection, from a single task (vMqttAppTask).
  *
  * The Example shown below uses MQTT APIs to create MQTT messages and send them
  * over the mutually authenticated network connection established with the
@@ -42,8 +42,8 @@
  */
 
 /**
- * @file mqtt_demo_mutual_auth.c
- * @brief Demonstrates usage of the MQTT library.
+ * @file mqtt_app.c
+ * @brief Single-task MQTT application for AWS IoT Core.
  */
 
 /* Standard includes. */
@@ -54,8 +54,11 @@
 /* Demo Specific configs. */
 #include "mqtt_demo_mutual_auth_config.h"
 
-/* Include common demo header. */
-#include "aws_demo.h"
+/* Application interface. */
+#include "mqtt_app.h"
+
+/* Wi-Fi driver. */
+#include "iot_wifi.h"
 
 /* Kernel includes. */
 #include "FreeRTOS.h"
@@ -82,9 +85,8 @@
 /* Include header for root CA certificates. */
 #include "iot_default_root_certificates.h"
 
-/* Include AWS IoT metrics macros header. */
+/* AWS IoT metrics string sent as MQTT username. */
 #include "aws_iot_metrics.h"
-
 
 /* Board support: LEDs and temperature sensor. */
 #include "main.h"
@@ -94,7 +96,7 @@
 
 /** Note: The device client certificate and private key credentials are
  * obtained by the transport interface implementation (with Secure Sockets)
- * from the demos/include/aws_clientcredential_keys.h file.
+ * from the Src/aws_clientcredential_keys.h file.
  *
  * The following macros SHOULD be defined for this demo which uses both server
  * and client authentications for TLS session:
@@ -203,6 +205,18 @@
 #define mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS          ( pdMS_TO_TICKS( 20000U ) )
 
 /**
+ * @brief Delay (in ticks) before starting over after the connection is lost.
+ */
+#define mqttexampleDELAY_BEFORE_RECONNECT_TICKS           ( pdMS_TO_TICKS( 5000U ) )
+
+/**
+ * @brief Wi-Fi connection attempts and initial delay between them (doubled
+ * after each failure).
+ */
+#define mqttexampleWIFI_CONNECT_RETRIES                   ( 5U )
+#define mqttexampleWIFI_RETRY_DELAY_MS                    ( 1000U )
+
+/**
  * @brief Transport timeout in milliseconds for transport send and receive.
  */
 #define mqttexampleTRANSPORT_SEND_RECV_TIMEOUT_MS         ( 500U )
@@ -255,6 +269,14 @@ struct NetworkContext
  * if there was failure in random number generation OR all retry attempts had exhausted.
  */
 static BaseType_t prvBackoffForRetry( BackoffAlgorithmContext_t * pxRetryParams );
+
+/**
+ * @brief Connects to the Wi-Fi access point configured in
+ * aws_clientcredential.h, retrying with an increasing delay.
+ *
+ * @return pdPASS if the board is connected to the access point; pdFAIL otherwise.
+ */
+static BaseType_t prvConnectToWiFi( void );
 
 /**
  * @brief Connect to MQTT broker with reconnection retries.
@@ -429,99 +451,145 @@ static MQTTFixedBuffer_t xBuffer =
 
 /*-----------------------------------------------------------*/
 
-/*
- * @brief Connects to AWS IoT Core over a mutually authenticated TLS connection,
- * subscribes to mqttexampleTOPIC and then, forever, publishes the board
- * temperature on that same topic every mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS.
- * The green LED toggles after each successful publish whose echo is received
- * back from the broker.
- *
- * Returns EXIT_FAILURE only if the connection or the subscription cannot be
- * established; otherwise it never returns.
- */
-int RunCoreMqttMutualAuthDemo( bool awsIotMqttMode,
-                               const char * pIdentifier,
-                               void * pNetworkServerInfo,
-                               void * pNetworkCredentialInfo,
-                               const IotNetworkInterface_t * pNetworkInterface )
+void vMqttAppTask( void * pvParameters )
 {
     NetworkContext_t xNetworkContext = { 0 };
     MQTTContext_t xMQTTContext = { 0 };
-    MQTTStatus_t xMQTTStatus;
     SecureSocketsTransportParams_t secureSocketsTransportParams = { 0 };
-    BaseType_t xDemoStatus = pdFAIL;
+    BaseType_t xStatus;
+    BaseType_t xIsTlsConnected;
+    BaseType_t xIsMqttConnected;
+    uint32_t ulTopicCount;
 
-    /* Remove compiler warnings about unused parameters. */
-    ( void ) awsIotMqttMode;
-    ( void ) pIdentifier;
-    ( void ) pNetworkServerInfo;
-    ( void ) pNetworkCredentialInfo;
-    ( void ) pNetworkInterface;
+    ( void ) pvParameters;
 
-    /* Set the entry time of the demo application. This entry time will be used
-     * to calculate relative time elapsed in the execution of the demo application,
-     * by the timer utility function that is provided to the MQTT library.
-     */
+    /* Reference time for prvGetTimeMs(), used by the MQTT library. */
     ulGlobalEntryTimeMs = prvGetTimeMs();
     xNetworkContext.pParams = &secureSocketsTransportParams;
 
-    /****************************** Connect. ******************************/
-
-    /* Establish a TLS session with the MQTT broker, retrying with exponential
-     * backoff, and then send an MQTT CONNECT packet and wait for CONNACK. */
-    xDemoStatus = prvConnectToServerWithBackoffRetries( &xNetworkContext );
-
-    if( xDemoStatus == pdPASS )
-    {
-        LogInfo( ( "Creating an MQTT connection to %s.", democonfigMQTT_BROKER_ENDPOINT ) );
-        xDemoStatus = prvCreateMQTTConnectionWithBroker( &xMQTTContext, &xNetworkContext );
-    }
-
-    /**************************** Subscribe. ******************************/
-
-    if( xDemoStatus == pdPASS )
-    {
-        /* If server rejected the subscription request, attempt to resubscribe to topic.
-         * Attempts are made according to the exponential backoff retry strategy
-         * implemented in backoff_algorithm. */
-        xDemoStatus = prvMQTTSubscribeWithBackoffRetries( &xMQTTContext );
-    }
-
-    if( xDemoStatus != pdPASS )
-    {
-        LogError( ( "Could not connect and subscribe to %s.", democonfigMQTT_BROKER_ENDPOINT ) );
-        return EXIT_FAILURE;
-    }
-
-    /************************ Publish and Keep Alive Loop. ************************/
-
     for( ; ; )
     {
-        LogInfo( ( "Publish to the MQTT topic %s.", mqttexampleTOPIC ) );
-        xDemoStatus = prvMQTTPublishToTopic( &xMQTTContext );
+        xIsTlsConnected = pdFALSE;
+        xIsMqttConnected = pdFALSE;
 
-        if( xDemoStatus == pdPASS )
+        /****************************** Connect. ******************************/
+
+        xStatus = prvConnectToWiFi();
+
+        if( xStatus == pdPASS )
         {
-            /* The application is subscribed to the same topic, so the broker
-             * sends the message back. #prvWaitForPacket processes incoming
-             * packets (and keep alive) until that PUBLISH arrives. */
-            LogInfo( ( "Attempt to receive publish message from broker." ) );
-            xMQTTStatus = prvWaitForPacket( &xMQTTContext, MQTT_PACKET_TYPE_PUBLISH );
-
-            if( xMQTTStatus != MQTTSuccess )
-            {
-                xDemoStatus = pdFAIL;
-            }
-
-            /* Toggle the LEDs to signal a successful publish. */
-            HAL_GPIO_TogglePin( GPIOA, GPIO_PIN_5 );
-            BSP_LED_Toggle( LED_GREEN );
+            /* TLS session with the broker, retrying with exponential backoff. */
+            xStatus = prvConnectToServerWithBackoffRetries( &xNetworkContext );
+            xIsTlsConnected = xStatus;
         }
 
-        /* Leave Connection Idle for some time. */
-        LogInfo( ( "Keeping Connection Idle..." ) );
-        vTaskDelay( mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS );
+        if( xStatus == pdPASS )
+        {
+            /* MQTT CONNECT and wait for CONNACK. */
+            LogInfo( ( "Creating an MQTT connection to %s.", democonfigMQTT_BROKER_ENDPOINT ) );
+            xStatus = prvCreateMQTTConnectionWithBroker( &xMQTTContext, &xNetworkContext );
+            xIsMqttConnected = xStatus;
+        }
+
+        /**************************** Subscribe. ******************************/
+
+        if( xStatus == pdPASS )
+        {
+            xStatus = prvMQTTSubscribeWithBackoffRetries( &xMQTTContext );
+        }
+
+        /************************ Publish loop. ***********************/
+
+        /* Publish while everything works. The application is subscribed to the
+         * same topic, so the broker sends each message back; not receiving that
+         * echo means the connection is no longer usable. */
+        while( xStatus == pdPASS )
+        {
+            LogInfo( ( "Publish to the MQTT topic %s.", mqttexampleTOPIC ) );
+            xStatus = prvMQTTPublishToTopic( &xMQTTContext );
+
+            if( xStatus == pdPASS )
+            {
+                if( prvWaitForPacket( &xMQTTContext, MQTT_PACKET_TYPE_PUBLISH ) == MQTTSuccess )
+                {
+                    /* Toggle the LEDs to signal a successful publish. */
+                    HAL_GPIO_TogglePin( GPIOA, GPIO_PIN_5 );
+                    BSP_LED_Toggle( LED_GREEN );
+                }
+                else
+                {
+                    xStatus = pdFAIL;
+                }
+            }
+
+            if( xStatus == pdPASS )
+            {
+                vTaskDelay( mqttexampleDELAY_BETWEEN_PUBLISHES_TICKS );
+            }
+        }
+
+        /*************************** Disconnect. ***************************/
+
+        LogWarn( ( "Connection with %s lost. Reconnecting...", democonfigMQTT_BROKER_ENDPOINT ) );
+
+        if( xIsMqttConnected == pdTRUE )
+        {
+            ( void ) MQTT_Disconnect( &xMQTTContext );
+        }
+
+        if( xIsTlsConnected == pdTRUE )
+        {
+            ( void ) SecureSocketsTransport_Disconnect( &xNetworkContext );
+        }
+
+        for( ulTopicCount = 0; ulTopicCount < mqttexampleTOPIC_COUNT; ulTopicCount++ )
+        {
+            xTopicFilterContext[ ulTopicCount ].xSubAckStatus = MQTTSubAckFailure;
+        }
+
+        vTaskDelay( mqttexampleDELAY_BEFORE_RECONNECT_TICKS );
     }
+}
+/*-----------------------------------------------------------*/
+
+static BaseType_t prvConnectToWiFi( void )
+{
+    WIFINetworkParams_t xNetworkParams = { 0 };
+    uint32_t ulAttempt;
+    uint32_t ulDelayMs = mqttexampleWIFI_RETRY_DELAY_MS;
+
+    if( WIFI_IsConnected( NULL ) == pdTRUE )
+    {
+        return pdPASS;
+    }
+
+    xNetworkParams.ucSSIDLength = ( uint8_t ) strlen( clientcredentialWIFI_SSID );
+    memcpy( xNetworkParams.ucSSID, clientcredentialWIFI_SSID, xNetworkParams.ucSSIDLength );
+    xNetworkParams.xSecurity = clientcredentialWIFI_SECURITY;
+
+    if( xNetworkParams.xSecurity != eWiFiSecurityOpen )
+    {
+        xNetworkParams.xPassword.xWPA.ucLength = ( uint8_t ) strlen( clientcredentialWIFI_PASSWORD );
+        memcpy( xNetworkParams.xPassword.xWPA.cPassphrase, clientcredentialWIFI_PASSWORD,
+                xNetworkParams.xPassword.xWPA.ucLength );
+    }
+
+    for( ulAttempt = 1; ulAttempt <= mqttexampleWIFI_CONNECT_RETRIES; ulAttempt++ )
+    {
+        LogInfo( ( "Connecting to Wi-Fi network %s (attempt %lu).", clientcredentialWIFI_SSID, ulAttempt ) );
+
+        if( WIFI_ConnectAP( &xNetworkParams ) == eWiFiSuccess )
+        {
+            LogInfo( ( "Connected to Wi-Fi network %s.", clientcredentialWIFI_SSID ) );
+            return pdPASS;
+        }
+
+        vTaskDelay( pdMS_TO_TICKS( ulDelayMs ) );
+        ulDelayMs *= 2U;
+    }
+
+    LogError( ( "Could not connect to Wi-Fi network %s.", clientcredentialWIFI_SSID ) );
+    return pdFAIL;
 }
 /*-----------------------------------------------------------*/
 
