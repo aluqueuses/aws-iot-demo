@@ -4,6 +4,6 @@ projects/st/stm32l475_discovery/ac6/aws_demos/Debug/
 projects/st/stm32l475_discovery/ac6/aws_demos/.settings/
 
 # Credenciales del dispositivo: nunca al repositorio
-demos/include/aws_clientcredential_keys.h
+Src/aws_clientcredential_keys.h
 *.private.key
 *-private.pem.key

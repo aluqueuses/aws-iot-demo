@@ -10,9 +10,9 @@ compilan para esta aplicación.
 
 ## Configuración
 
-1. `demos/include/aws_clientcredential.h`: endpoint de AWS IoT, nombre del *Thing*
+1. `Src/aws_clientcredential.h`: endpoint de AWS IoT, nombre del *Thing*
    (también es el *client id* MQTT) y red Wi-Fi.
-2. `demos/include/aws_clientcredential_keys.h`: certificado y clave privada del
+2. `Src/aws_clientcredential_keys.h`: certificado y clave privada del
    dispositivo. Cópialo de `aws_clientcredential_keys.h.example`. Está en
    `.gitignore` y no debe subirse al repositorio.
 
@@ -34,11 +34,8 @@ PC con el certificado del dispositivo.
 
 | Directorio | Contenido |
 |---|---|
-| `demos/coreMQTT/mqtt_demo_mutual_auth.c` | La aplicación: conexión, suscripción y bucle de publicación |
-| `vendors/st/boards/stm32l475_discovery/aws_demos/application_code/main.c` | Arranque: hardware, Wi-Fi, aprovisionamiento de claves y lanzamiento de la app |
+| `Src/` | Código de la aplicación: `main.c` (arranque del hardware, Wi-Fi y lanzamiento de la app), `mqtt_demo_mutual_auth.c` (conexión, suscripción y bucle de publicación), lanzador de la tarea y gestor de red, aprovisionamiento de claves y credenciales |
 | `vendors/st/boards/stm32l475_discovery/aws_demos/config_files/` | Configuración de FreeRTOS, coreMQTT, PKCS#11, Wi-Fi y de la app |
-| `demos/demo_runner`, `demos/network_manager` | Lanzan la tarea de la app cuando hay red |
-| `demos/dev_mode_key_provisioning` | Guarda certificado y clave en flash (PKCS#11) |
 | `libraries/` | coreMQTT, backoff, Secure Sockets, PKCS#11, mbedTLS (solo criptografía) y utilidades |
 | `freertos_kernel/` | Kernel de FreeRTOS (port ARM_CM4F, heap_5) |
 | `vendors/st/` | HAL STM32L4, CMSIS, BSP de la placa, driver Wi-Fi Inventek y ports de FreeRTOS |

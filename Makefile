@@ -4,8 +4,8 @@
 #   make            -> build/aws_demos.elf, .bin y .hex
 #   make clean
 #
-# Requiere arm-none-eabi-gcc y el fichero demos/include/aws_clientcredential_keys.h
-# (ver demos/include/aws_clientcredential_keys.h.example).
+# Requiere arm-none-eabi-gcc y el fichero Src/aws_clientcredential_keys.h
+# (ver Src/aws_clientcredential_keys.h.example).
 
 PREFIX  ?= arm-none-eabi-
 CC      := $(PREFIX)gcc
@@ -15,16 +15,16 @@ BUILD   ?= build
 
 BOARD := vendors/st/boards/stm32l475_discovery
 LDSCRIPT := $(BOARD)/aws_demos/STM32L475VGTx_FLASH.ld
-KEYS := demos/include/aws_clientcredential_keys.h
+KEYS := Src/aws_clientcredential_keys.h
 
 SRCS := \
-    demos/common/pkcs11_helpers/pkcs11_helpers.c \
-    demos/coreMQTT/mqtt_demo_mutual_auth.c \
-    demos/demo_runner/aws_demo.c \
-    demos/demo_runner/iot_demo_freertos.c \
-    demos/demo_runner/iot_demo_runner.c \
-    demos/dev_mode_key_provisioning/src/aws_dev_mode_key_provisioning.c \
-    demos/network_manager/aws_iot_network_manager.c \
+    Src/pkcs11_helpers.c \
+    Src/mqtt_demo_mutual_auth.c \
+    Src/aws_demo.c \
+    Src/iot_demo_freertos.c \
+    Src/iot_demo_runner.c \
+    Src/aws_dev_mode_key_provisioning.c \
+    Src/aws_iot_network_manager.c \
     freertos_kernel/event_groups.c \
     freertos_kernel/list.c \
     freertos_kernel/portable/GCC/ARM_CM4F/port.c \
@@ -79,7 +79,7 @@ SRCS := \
     libraries/freertos_plus/standard/utils/src/iot_system_init.c \
     libraries/logging/iot_logging.c \
     libraries/logging/iot_logging_task_dynamic_buffers.c \
-    vendors/st/boards/stm32l475_discovery/aws_demos/application_code/main.c \
+    Src/main.c \
     vendors/st/boards/stm32l475_discovery/aws_demos/application_code/st_code/cmsis_os.c \
     vendors/st/boards/stm32l475_discovery/aws_demos/application_code/st_code/entropy_hardware_poll.c \
     vendors/st/boards/stm32l475_discovery/aws_demos/application_code/st_code/es_wifi_io.c \
@@ -133,11 +133,9 @@ INCS := \
     vendors/st/stm32l475_discovery/CMSIS/Device/ST/STM32L4xx/Include \
     vendors/st/stm32l475_discovery/STM32L4xx_HAL_Driver/Inc \
     vendors/st/stm32l475_discovery/STM32L4xx_HAL_Driver/Inc/Legacy \
-    vendors/st/boards/stm32l475_discovery/aws_demos/application_code \
+    Src \
     vendors/st/boards/stm32l475_discovery/aws_demos/application_code/st_code \
-    demos/include \
     vendors/st/boards/stm32l475_discovery/aws_demos/config_files \
-    demos/network_manager \
     libraries/c_sdk/standard/common/include/private \
     libraries/c_sdk/standard/common/include \
     libraries/abstractions/platform/include \
@@ -150,12 +148,10 @@ INCS := \
     libraries/abstractions/wifi/include \
     libraries/freertos_plus/standard/utils/include \
     libraries/logging/include \
-    demos/dev_mode_key_provisioning/include \
     libraries/abstractions/common_io/include \
     libraries/coreMQTT/source/include \
     libraries/coreMQTT/source/interface \
     libraries/abstractions/backoff_algorithm/source/include \
-    demos/common/pkcs11_helpers \
     libraries/abstractions/transport/secure_sockets \
     libraries/3rdparty/pkcs11 \
     libraries/3rdparty/mbedtls/include \

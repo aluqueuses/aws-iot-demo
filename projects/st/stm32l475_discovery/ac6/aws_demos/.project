@@ -26,9 +26,9 @@
 	</natures>
 	<linkedResources>
 		<link>
-			<name>application_code/main.c</name>
+			<name>Src/main.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/vendors/st/boards/stm32l475_discovery/aws_demos/application_code/main.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/main.c</locationURI>
 		</link>
 		<link>
 			<name>config_files/FreeRTOSConfig.h</name>
@@ -191,64 +191,64 @@
 			<locationURI>AWS_IOT_MCU_ROOT/vendors/st/boards/stm32l475_discovery/aws_demos/application_code/st_code/vl53l0x_proximity.h</locationURI>
 		</link>
 		<link>
-			<name>demos/coreMQTT/mqtt_demo_mutual_auth.c</name>
+			<name>Src/mqtt_demo_mutual_auth.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/coreMQTT/mqtt_demo_mutual_auth.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/mqtt_demo_mutual_auth.c</locationURI>
 		</link>
 		<link>
-			<name>demos/demo_runner/aws_demo.c</name>
+			<name>Src/aws_demo.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/demo_runner/aws_demo.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_demo.c</locationURI>
 		</link>
 		<link>
-			<name>demos/demo_runner/iot_demo_freertos.c</name>
+			<name>Src/iot_demo_freertos.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/demo_runner/iot_demo_freertos.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_freertos.c</locationURI>
 		</link>
 		<link>
-			<name>demos/demo_runner/iot_demo_runner.c</name>
+			<name>Src/iot_demo_runner.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/demo_runner/iot_demo_runner.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_runner.c</locationURI>
 		</link>
 		<link>
-			<name>demos/include/aws_clientcredential.h</name>
+			<name>Src/aws_clientcredential.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/include/aws_clientcredential.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_clientcredential.h</locationURI>
 		</link>
 		<link>
-			<name>demos/include/aws_demo.h</name>
+			<name>Src/aws_demo.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/include/aws_demo.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_demo.h</locationURI>
 		</link>
 		<link>
-			<name>demos/include/aws_iot_metrics.h</name>
+			<name>Src/aws_iot_metrics.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/include/aws_iot_metrics.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_iot_metrics.h</locationURI>
 		</link>
 		<link>
-			<name>demos/include/iot_config_common.h</name>
+			<name>Src/iot_config_common.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/include/iot_config_common.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_config_common.h</locationURI>
 		</link>
 		<link>
-			<name>demos/include/iot_demo_logging.h</name>
+			<name>Src/iot_demo_logging.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/include/iot_demo_logging.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_logging.h</locationURI>
 		</link>
 		<link>
-			<name>demos/include/iot_demo_runner.h</name>
+			<name>Src/iot_demo_runner.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/include/iot_demo_runner.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_demo_runner.h</locationURI>
 		</link>
 		<link>
-			<name>demos/network_manager/aws_iot_network_manager.c</name>
+			<name>Src/aws_iot_network_manager.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/network_manager/aws_iot_network_manager.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_iot_network_manager.c</locationURI>
 		</link>
 		<link>
-			<name>demos/network_manager/iot_network_manager_private.h</name>
+			<name>Src/iot_network_manager_private.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/network_manager/iot_network_manager_private.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/iot_network_manager_private.h</locationURI>
 		</link>
 		<link>
 			<name>freertos_kernel/include/FreeRTOS.h</name>
@@ -331,19 +331,19 @@
 			<locationURI>AWS_IOT_MCU_ROOT/libraries/logging/iot_logging_task_dynamic_buffers.c</locationURI>
 		</link>
 		<link>
-			<name>demos/common/pkcs11_helpers/pkcs11_helpers.c</name>
+			<name>Src/pkcs11_helpers.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/common/pkcs11_helpers/pkcs11_helpers.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/pkcs11_helpers.c</locationURI>
 		</link>
 		<link>
-			<name>demos/dev_mode_key_provisioning/include/aws_dev_mode_key_provisioning.h</name>
+			<name>Src/aws_dev_mode_key_provisioning.h</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/dev_mode_key_provisioning/include/aws_dev_mode_key_provisioning.h</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_dev_mode_key_provisioning.h</locationURI>
 		</link>
 		<link>
-			<name>demos/dev_mode_key_provisioning/src/aws_dev_mode_key_provisioning.c</name>
+			<name>Src/aws_dev_mode_key_provisioning.c</name>
 			<type>1</type>
-			<locationURI>AWS_IOT_MCU_ROOT/demos/dev_mode_key_provisioning/src/aws_dev_mode_key_provisioning.c</locationURI>
+			<locationURI>AWS_IOT_MCU_ROOT/Src/aws_dev_mode_key_provisioning.c</locationURI>
 		</link>
 		<link>
 			<name>freertos_kernel/portable/MemMang/heap_5.c</name>
